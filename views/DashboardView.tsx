@@ -2,14 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
-  Dimensions,
+  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 
 import {
@@ -27,6 +25,57 @@ export default function DashboardView() {
   const [checkingLogin, setCheckingLogin] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const translateX = useRef(new Animated.Value(Dimensions.get('window').width)).current;
+
+  useEffect(() => {
+    const logoutConfirm = () => {
+      Alert.alert('Logout', 'Do you want to logout?', [
+        {
+          text: 'Cancel',
+          onPress: () => null,
+          style: 'cancel',
+        },
+        {
+          text: 'Yes',
+          onPress: async () => {
+            await AsyncStorage.removeItem('isLoggedIn');
+            await AsyncStorage.removeItem('userRole');
+            router.replace('/login');
+          },
+        },
+      ]);
+    };
+
+    if (Platform.OS === 'android') {
+      const backAction = () => {
+        logoutConfirm();
+        return true;
+      };
+      const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+      return () => backHandler.remove();
+    }
+
+   // Web browser back/refresh/close handler
+   if (Platform.OS === 'web') {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      localStorage.setItem('logoutOnReload', 'true');
+      e.preventDefault();
+      e.returnValue = ''; // trigger browser prompt
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }
+  }, []);
+
+  // Web auto-logout on reload if user left
+  useEffect(() => {
+    const flag = localStorage.getItem('logoutOnReload');
+    if (flag === 'true') {
+      localStorage.removeItem('logoutOnReload');
+      AsyncStorage.clear().then(() => {
+        router.replace('/login');
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const verifyLoginAndRole = async () => {
