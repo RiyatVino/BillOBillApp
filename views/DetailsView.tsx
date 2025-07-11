@@ -1,12 +1,15 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+
 import {
-    ExpenseItem,
-    fetchExpenseHistory,
-    fetchExpenseSummary,
-    fetchMaintenancePayments,
-    PaymentEntry,
-    SummaryExpense,
+  ExpenseItem,
+  fetchExpenseHistory,
+  fetchExpenseSummary,
+  fetchMaintenancePayments,
+  PaymentEntry,
+  SummaryExpense,
 } from '../services/sheets';
 
 export default function DetailsView() {
@@ -14,24 +17,40 @@ export default function DetailsView() {
   const [summary, setSummary] = useState<SummaryExpense[]>([]);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checkingLogin, setCheckingLogin] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
-    async function loadData() {
-      const [pays, sums, hist] = await Promise.all([
-        fetchMaintenancePayments(),
-        fetchExpenseSummary(),
-        fetchExpenseHistory(),
-      ]);
-      setPayments(pays);
-      setSummary(sums);
-      setExpenses(hist);
-      setLoading(false);
-    }
-
-    loadData();
+    const verifyLogin = async () => {
+      const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
+      if (isLoggedIn !== 'true') {
+        router.replace('/login');
+      } else {
+        setCheckingLogin(false);
+      }
+    };
+    verifyLogin();
   }, []);
 
-  if (loading) return <ActivityIndicator style={{ marginTop: 40 }} size="large" />;
+  useEffect(() => {
+    if (!checkingLogin) {
+      (async () => {
+        const [pays, sums, hist] = await Promise.all([
+          fetchMaintenancePayments(),
+          fetchExpenseSummary(),
+          fetchExpenseHistory(),
+        ]);
+        setPayments(pays);
+        setSummary(sums);
+        setExpenses(hist);
+        setLoading(false);
+      })();
+    }
+  }, [checkingLogin]);
+
+  if (checkingLogin || loading) {
+    return <ActivityIndicator style={{ marginTop: 40 }} size="large" />;
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.container}>

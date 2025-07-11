@@ -1,36 +1,47 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    Animated,
-    Dimensions,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+
 import {
-    fetchBannerMessages,
-    fetchLastMonthBalance,
-    fetchTotalExpenses,
+  fetchBannerMessages,
+  fetchLastMonthBalance,
+  fetchTotalExpenses,
 } from '../services/sheets';
 
-export const options = {
-    title: 'Dashboard',
-    headerStyle: { backgroundColor: '#2196f3' },
-    headerTintColor: '#fff',
-    headerTitleStyle: { fontWeight: 'bold' },
-  };
-  
 export default function DashboardView() {
   const router = useRouter();
   const [bannerMessage, setBannerMessage] = useState('');
   const [lastMonthBalance, setLastMonthBalance] = useState(0);
   const [expenses, setExpenses] = useState(0);
   const [currentBalance, setCurrentBalance] = useState(0);
+  const [checkingLogin, setCheckingLogin] = useState(true);
   const translateX = useRef(new Animated.Value(Dimensions.get('window').width)).current;
 
   useEffect(() => {
+    const verifyLogin = async () => {
+      const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
+      if (isLoggedIn !== 'true') {
+        router.replace('/login');
+      } else {
+        setCheckingLogin(false);
+      }
+    };
+    verifyLogin();
+  }, []);
+
+  useEffect(() => {
+    if (checkingLogin) return;
+
     const loadData = async () => {
       const [bannerData, lastBalance, totalExpenses] = await Promise.all([
         fetchBannerMessages(),
@@ -46,7 +57,7 @@ export default function DashboardView() {
     };
 
     loadData();
-  }, []);
+  }, [checkingLogin]);
 
   useEffect(() => {
     if (!bannerMessage) return;
@@ -58,6 +69,8 @@ export default function DashboardView() {
       })
     ).start();
   }, [bannerMessage]);
+
+  if (checkingLogin) return <ActivityIndicator style={{ marginTop: 50 }} size="large" />;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -93,7 +106,13 @@ export default function DashboardView() {
         <Text style={styles.buttonText}>View More Details</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={() => router.replace('/login')}>
+      <TouchableOpacity
+        style={[styles.button, styles.logoutButton]}
+        onPress={async () => {
+          await AsyncStorage.removeItem('isLoggedIn');
+          router.replace('/login');
+        }}
+      >
         <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
       </TouchableOpacity>
     </ScrollView>
