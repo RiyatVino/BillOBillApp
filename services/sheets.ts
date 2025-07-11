@@ -83,7 +83,7 @@ export async function fetchLastMonthBalance(): Promise<number> {
 // ------------------------
 
 export async function fetchMaintenancePayments(): Promise<PaymentEntry[]> {
-  const res = await axios.get(getSheetUrl('Payments'));
+  const res = await axios.get(getSheetUrl('Incomes'));
   const rows = res.data.values.slice(1) as string[][];
 
   return rows.map((row: string[]) => ({
@@ -168,7 +168,7 @@ export async function appendIncome(data: {
   amountPaid: number;
   date: string;
 }) {
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Payments!A:C:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Incomes!A:C:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
   const body = {
     values: [[data.owner, data.amountPaid, data.date]],
   };

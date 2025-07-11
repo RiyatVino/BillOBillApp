@@ -42,8 +42,14 @@ export default function AdminView() {
     try {
       const response = await fetch(WEB_APP_URL, {
         method: 'POST',
+        redirect: "follow",
         body: JSON.stringify(payload),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': "text/plain;charset=utf-8" },
+      })
+      .then(response => response.text())
+      .then(result => {
+        const res = JSON.parse(result);
+        console.log(res);
       });
 
       if (!response.ok) throw new Error('Server error');
