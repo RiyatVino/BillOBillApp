@@ -25,18 +25,23 @@ export default function DashboardView() {
   const [expenses, setExpenses] = useState(0);
   const [currentBalance, setCurrentBalance] = useState(0);
   const [checkingLogin, setCheckingLogin] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const translateX = useRef(new Animated.Value(Dimensions.get('window').width)).current;
 
   useEffect(() => {
-    const verifyLogin = async () => {
+    const verifyLoginAndRole = async () => {
       const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
+      const userRole = await AsyncStorage.getItem('userRole');
+
       if (isLoggedIn !== 'true') {
         router.replace('/login');
       } else {
+        setIsAdmin(userRole === 'admin');
         setCheckingLogin(false);
       }
     };
-    verifyLogin();
+
+    verifyLoginAndRole();
   }, []);
 
   useEffect(() => {
@@ -73,49 +78,64 @@ export default function DashboardView() {
   if (checkingLogin) return <ActivityIndicator style={{ marginTop: 50 }} size="large" />;
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* 📰 Banner */}
-      <View style={styles.bannerContainer}>
-        <Animated.Text
-          style={[styles.bannerText, { transform: [{ translateX }] }]}
-          numberOfLines={1}
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* 📰 Banner */}
+        <View style={styles.bannerContainer}>
+          <Animated.Text
+            style={[styles.bannerText, { transform: [{ translateX }] }]}
+            numberOfLines={1}
+          >
+            {bannerMessage}
+          </Animated.Text>
+        </View>
+
+        {/* 💰 Balance Card */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>💼 Balance Summary</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Last Month Closing:</Text>
+            <Text style={styles.value}>₹{lastMonthBalance}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>This Month Expenses:</Text>
+            <Text style={styles.value}>₹{expenses}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.label, { fontWeight: 'bold' }]}>Current Balance:</Text>
+            <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>
+              ₹{currentBalance}
+            </Text>
+          </View>
+        </View>
+
+        {/* 🔍 Actions */}
+        <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
+          <Text style={styles.buttonText}>View More Details</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, styles.logoutButton]}
+          onPress={async () => {
+            await AsyncStorage.removeItem('isLoggedIn');
+            await AsyncStorage.removeItem('userRole');
+            router.replace('/login');
+          }}
         >
-          {bannerMessage}
-        </Animated.Text>
-      </View>
+          <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
+        </TouchableOpacity>
+      </ScrollView>
 
-      {/* 💰 Balance Card */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>💼 Balance Summary</Text>
-        <View style={styles.row}>
-          <Text style={styles.label}>Last Month Closing:</Text>
-          <Text style={styles.value}>₹{lastMonthBalance}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>This Month Expenses:</Text>
-          <Text style={styles.value}>₹{expenses}</Text>
-        </View>
-        <View style={styles.row}>
-          <Text style={[styles.label, { fontWeight: 'bold' }]}>Current Balance:</Text>
-          <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>₹{currentBalance}</Text>
-        </View>
-      </View>
-
-      {/* 🔍 Actions */}
-      <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
-        <Text style={styles.buttonText}>View More Details</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.button, styles.logoutButton]}
-        onPress={async () => {
-          await AsyncStorage.removeItem('isLoggedIn');
-          router.replace('/login');
-        }}
-      >
-        <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      {/* ➕ Floating Add Button for Admin */}
+      {isAdmin && (
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={() => router.push('/admin')}
+        >
+          <Text style={styles.fabText}>＋</Text>
+        </TouchableOpacity>
+      )}
+    </View>
   );
 }
 
@@ -186,5 +206,21 @@ const styles = StyleSheet.create({
   },
   logoutButton: {
     backgroundColor: '#f44336',
+  },
+  fab: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
+    backgroundColor: '#2196f3',
+    borderRadius: 30,
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 5,
+  },
+  fabText: {
+    fontSize: 26,
+    color: 'white',
   },
 });

@@ -2,7 +2,11 @@ import axios from 'axios';
 
 const SHEET_ID = '1C00DVY31L58XJFY9HkUeckwYpvu7RMERUCK5INYlLYA';
 const API_KEY = 'AIzaSyB8Z2CsQuCI4AeVMqjmb_ScgN54LalKd-s';
+const GOOGLE_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ/exec'; // your URL
+//Deployment ID : AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ
 
+
+// 
 const getSheetUrl = (sheetName: string) =>
   `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${sheetName}?key=${API_KEY}`;
 
@@ -28,20 +32,33 @@ export interface SummaryExpense {
   title: string;
   amount: number;
 }
-
 // ------------------------
-// Login Validation
+// Login Validation with Role
 // ------------------------
 
-export async function validateLogin(userId: string, password: string): Promise<boolean> {
-  const response = await axios.get(getSheetUrl('Users'));
-  const rows = response.data.values.slice(1) as string[][];
+export type User = {
+  userId: string;
+  password: string;
+  role: 'admin' | 'user'; // or more roles as needed
+};
 
-  for (const [id, pass] of rows) {
-    if (id === userId && pass === password) return true;
+export async function validateLogin(userId: string, password: string): Promise<User | null> {
+  const response = await axios.get(getSheetUrl('Users')); // Make sure the tab is named 'Users'
+  const rows = response.data.values.slice(1) as string[][]; // Skip headers
+
+  for (const [id, pass, role] of rows) {
+    if (id === userId && pass === password) {
+      return {
+        userId: id,
+        password: pass,
+        role: (role || 'user') as 'admin' | 'user',
+      };
+    }
   }
-  return false;
+
+  return null; // Login failed
 }
+
 
 // ------------------------
 // Banner Messages
@@ -119,4 +136,65 @@ export async function fetchExpenseSummary(): Promise<SummaryExpense[]> {
   });
 
   return Object.entries(summaryMap).map(([title, amount]) => ({ title, amount }));
+}
+
+// ------------------------
+// Append Expense
+// ------------------------
+
+export async function appendExpense(data: {
+  handler: string;
+  description: string;
+  amount: number;
+  date: string;
+  billAvailable: string;
+}) {
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Expenses!A:E:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
+  const body = {
+    values: [[data.handler, data.description, data.amount, data.billAvailable, data.date]],
+  };
+
+  await axios.post(endpoint, body, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+// ------------------------
+// Append Income
+// ------------------------
+
+export async function appendIncome(data: {
+  owner: string;
+  amountPaid: number;
+  date: string;
+}) {
+  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Payments!A:C:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
+  const body = {
+    values: [[data.owner, data.amountPaid, data.date]],
+  };
+
+  await axios.post(endpoint, body, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export async function submitExpenseToSheet(data: any) {
+  try {
+    const response = await fetch(`${GOOGLE_WEB_APP_URL}?sheet=Expenses`, {
+      method: 'POST',
+      body: JSON.stringify([
+        data.handler,
+        data.description,
+        data.amount,
+        data.billAvailable,
+        data.date,
+      ]),
+    });
+
+    const result = await response.json();
+    return result;
+  } catch (err) {
+    console.error('Submit failed:', err);
+    throw err;
+  }
 }

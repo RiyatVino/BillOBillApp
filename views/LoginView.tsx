@@ -1,66 +1,84 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import {
-  Alert,
-  Button,
-  Image,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { validateLogin } from '../services/sheets';
 
 export default function LoginView() {
+  const router = useRouter();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    const valid = await validateLogin(userId, password);
+    setLoading(true);
+    const user = await validateLogin(userId, password); // returns { role: 'admin' | 'user' } or null
 
-    if (valid) {
-      await AsyncStorage.setItem('isLoggedIn', 'true'); // ✅ Save login state
-      router.replace('/dashboard'); // ✅ Redirect after login
+    if (user) {
+      await AsyncStorage.setItem('isLoggedIn', 'true');
+      await AsyncStorage.setItem('userRole', user.role || 'user');
+      router.replace('/dashboard');
     } else {
-      Alert.alert('Login failed', 'Please check credentials');
+      Alert.alert('Login Failed', 'Invalid credentials');
     }
+    setLoading(false);
   };
 
   return (
     <View style={styles.container}>
-      <Image source={require('../assets/images/logo.png')} style={styles.logo} />
+      <Text style={styles.title}>Login</Text>
+
       <TextInput
         placeholder="User ID"
         value={userId}
         onChangeText={setUserId}
         style={styles.input}
       />
+
       <TextInput
         placeholder="Password"
+        secureTextEntry
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         style={styles.input}
       />
-      <Button title="Login" onPress={handleLogin} />
+
+      <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Login</Text>}
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24 },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    marginBottom: 16,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#f5f5f5',
   },
-  logo: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
-    marginBottom: 20,
+  title: {
+    fontSize: 24,
+    marginBottom: 24,
+    textAlign: 'center',
+    fontWeight: 'bold',
+  },
+  input: {
+    backgroundColor: '#fff',
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
+  },
+  button: {
+    backgroundColor: '#2196f3',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 16,
   },
 });
