@@ -31,40 +31,47 @@ export default function LoginView() {
     } else {
       Alert.alert('Login Failed', 'Invalid credentials');
     }
+
     setLoading(false);
   };
 
   return (
     <ImageBackground
-      source={require('../assets/images/bg.jpg')} // 🌄 Your background image path
+      source={require('../assets/images/bg.jpg')} // ✅ Replace with your actual image path
       style={styles.background}
       resizeMode="cover"
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
-          <Image source={require('../assets/images/logo.png')} style={styles.logo} /> {/* 🖼️ App logo */}
+        <View style={styles.logoContainer}>
+          <Image source={require('../assets/images/logo.png')} style={styles.logo} />
+        </View>
 
+        <View style={styles.loginBox}>
           <Text style={styles.title}>Login</Text>
 
           <TextInput
             placeholder="User ID"
+            placeholderTextColor="#ccc"
             value={userId}
             onChangeText={setUserId}
             style={styles.input}
-            placeholderTextColor="#666"
           />
 
           <TextInput
             placeholder="Password"
+            placeholderTextColor="#ccc"
             secureTextEntry
             value={password}
             onChangeText={setPassword}
             style={styles.input}
-            placeholderTextColor="#666"
           />
 
           <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Login</Text>}
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Login</Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -75,45 +82,56 @@ export default function LoginView() {
 const styles = StyleSheet.create({
   background: {
     flex: 1,
+    width: '100%',
+    height: '100%',
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)', // Optional dark overlay
     justifyContent: 'center',
-    padding: 24,
+    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.4)', // dark overlay for contrast
   },
-  container: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: 16,
-    padding: 24,
+  logoContainer: {
     alignItems: 'center',
+    marginBottom: 40,
   },
   logo: {
-    width: 100,
-    height: 100,
+    width: 120,
+    height: 120,
     resizeMode: 'contain',
-    marginBottom: 16,
+  },
+  loginBox: {
+    backgroundColor: 'rgba(255,255,255,0.1)', // transparent white
+    borderRadius: 12,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
   title: {
     fontSize: 24,
-    marginBottom: 16,
+    marginBottom: 24,
+    textAlign: 'center',
     fontWeight: 'bold',
-    color: '#333',
+    color: '#fff',
   },
   input: {
-    backgroundColor: '#fff',
-    marginBottom: 12,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    color: '#fff',
+    marginBottom: 16,
     padding: 12,
     borderRadius: 8,
     fontSize: 16,
-    width: '100%',
+    borderColor: '#ccc',
+    borderWidth: 1,
   },
   button: {
     backgroundColor: '#2196f3',
-    paddingVertical: 14,
+    padding: 14,
     borderRadius: 8,
     alignItems: 'center',
-    width: '100%',
+    marginTop: 8,
   },
   buttonText: {
     color: '#fff',

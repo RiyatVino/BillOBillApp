@@ -24,7 +24,7 @@ export default function DetailsView() {
     const verifyLogin = async () => {
       const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
       if (isLoggedIn !== 'true') {
-        router.replace('/login');
+        router.replace('/');
       } else {
         setCheckingLogin(false);
       }

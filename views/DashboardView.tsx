@@ -47,7 +47,7 @@ export default function DashboardView() {
           onPress: async () => {
             await AsyncStorage.removeItem('isLoggedIn');
             await AsyncStorage.removeItem('userRole');
-            router.replace('/login');
+            router.replace('/');
           },
         },
       ]);
@@ -78,7 +78,7 @@ export default function DashboardView() {
     if (flag === 'true') {
       localStorage.removeItem('logoutOnReload');
       AsyncStorage.clear().then(() => {
-        router.replace('/login');
+        router.replace('/');
       });
     }
   }, []);
@@ -89,7 +89,7 @@ export default function DashboardView() {
       const userRole = await AsyncStorage.getItem('userRole');
 
       if (isLoggedIn !== 'true') {
-        router.replace('/login');
+        router.replace('/');
       } else {
         setIsAdmin(userRole === 'admin');
         setCheckingLogin(false);
@@ -217,7 +217,7 @@ export default function DashboardView() {
         onPress={async () => {
           await AsyncStorage.removeItem('isLoggedIn');
           await AsyncStorage.removeItem('userRole');
-          router.replace('/login');
+          router.replace('/');
         }}
       >
         <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
