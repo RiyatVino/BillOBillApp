@@ -1,18 +1,26 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
+import type { PaymentEntry } from '../services/sheets';
+
 import {
-  ActivityIndicator, Alert, Animated, BackHandler, Dimensions, Platform,
+  ActivityIndicator,
+  Alert,
+  Animated,
+  BackHandler,
+  Dimensions,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 
 import {
+  fetchBalanceSheet,
   fetchBannerMessages,
-  fetchLastMonthBalance,
+  fetchMaintenancePayments,
   fetchTotalExpenses,
 } from '../services/sheets';
 
@@ -20,20 +28,20 @@ export default function DashboardView() {
   const router = useRouter();
   const [bannerMessage, setBannerMessage] = useState('');
   const [lastMonthBalance, setLastMonthBalance] = useState(0);
+  const [tillApril, setTillApril] = useState(0);
+  const [income, setIncome] = useState(0);
   const [expenses, setExpenses] = useState(0);
   const [currentBalance, setCurrentBalance] = useState(0);
   const [checkingLogin, setCheckingLogin] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [lastMonthNote, setLastMonthNote] = useState('');
+  const [tillAprilNote, setTillAprilNote] = useState('');
   const translateX = useRef(new Animated.Value(Dimensions.get('window').width)).current;
 
   useEffect(() => {
     const logoutConfirm = () => {
       Alert.alert('Logout', 'Do you want to logout?', [
-        {
-          text: 'Cancel',
-          onPress: () => null,
-          style: 'cancel',
-        },
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Yes',
           onPress: async () => {
@@ -54,19 +62,17 @@ export default function DashboardView() {
       return () => backHandler.remove();
     }
 
-   // Web browser back/refresh/close handler
-   if (Platform.OS === 'web') {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      localStorage.setItem('logoutOnReload', 'true');
-      e.preventDefault();
-      e.returnValue = ''; // trigger browser prompt
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }
+    if (Platform.OS === 'web') {
+      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        localStorage.setItem('logoutOnReload', 'true');
+        e.preventDefault();
+        e.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handleBeforeUnload);
+      return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }
   }, []);
 
-  // Web auto-logout on reload if user left
   useEffect(() => {
     const flag = localStorage.getItem('logoutOnReload');
     if (flag === 'true') {
@@ -97,17 +103,40 @@ export default function DashboardView() {
     if (checkingLogin) return;
 
     const loadData = async () => {
-      const [bannerData, lastBalance, totalExpenses] = await Promise.all([
-        fetchBannerMessages(),
-        fetchLastMonthBalance(),
-        fetchTotalExpenses(),
-      ]);
+      try {
+        const [bannerData, balanceData, incomeEntries, totalExpenses] = await Promise.all([
+          fetchBannerMessages(),
+          fetchBalanceSheet(),
+          fetchMaintenancePayments(),
+          fetchTotalExpenses(),
+        ]);
 
-      const message = bannerData.join('   ✦   ');
-      setBannerMessage(message);
-      setLastMonthBalance(lastBalance);
-      setExpenses(totalExpenses);
-      setCurrentBalance(lastBalance - totalExpenses);
+        const currentMonth = new Date().getMonth();
+        const currentYear = new Date().getFullYear();
+
+        const thisMonthIncome = incomeEntries
+          .filter((entry: PaymentEntry) => {
+            const entryDate = new Date(entry.date);
+            return (
+              entryDate.getMonth() === currentMonth &&
+              entryDate.getFullYear() === currentYear
+            );
+          })
+          .reduce((sum, entry) => sum + entry.amountPaid, 0);
+
+        const actualBalance = balanceData.lastMonth + thisMonthIncome - totalExpenses;
+
+        setBannerMessage(bannerData.join('   ✦   '));
+        setLastMonthBalance(balanceData.lastMonth);
+        setTillApril(balanceData.tillApril);
+        setLastMonthNote(balanceData.lastMonthNote || '');
+        setTillAprilNote(balanceData.tillAprilNote || '');
+        setIncome(thisMonthIncome);
+        setExpenses(totalExpenses);
+        setCurrentBalance(actualBalance);
+      } catch (error) {
+        console.error('Error loading dashboard data:', error);
+      }
     };
 
     loadData();
@@ -127,65 +156,82 @@ export default function DashboardView() {
   if (checkingLogin) return <ActivityIndicator style={{ marginTop: 50 }} size="large" />;
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* 📰 Banner */}
-        <View style={styles.bannerContainer}>
-          <Animated.Text
-            style={[styles.bannerText, { transform: [{ translateX }] }]}
-            numberOfLines={1}
-          >
-            {bannerMessage}
-          </Animated.Text>
+  <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={styles.container}>
+      {/* 📰 Banner */}
+      <View style={styles.bannerContainer}>
+        <Animated.Text
+          style={[styles.bannerText, { transform: [{ translateX }] }]}
+          numberOfLines={1}
+        >
+          {bannerMessage}
+        </Animated.Text>
+      </View>
+
+      {/* 📆 Till April Summary */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>📅 Till April Summary</Text>
+        <View style={styles.row}>
+          <Text style={styles.label}>Till April Total:</Text>
+          <Text style={styles.value}>₹{tillApril}</Text>
+        </View>
+        {tillAprilNote ? <Text style={styles.note}>📝 {tillAprilNote}</Text> : null}
+      </View>
+
+      {/* 💼 Balance Summary */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>💼 Balance Summary</Text>
+
+        <View style={styles.row}>
+          <Text style={styles.label}>Last Month Closing:</Text>
+          <Text style={styles.value}>₹{lastMonthBalance}</Text>
+        </View>
+        {lastMonthNote ? <Text style={styles.note}>📝 {lastMonthNote}</Text> : null}
+
+        <View style={styles.row}>
+          <Text style={styles.label}>This Month Income:</Text>
+          <Text style={styles.value}>₹{income}</Text>
         </View>
 
-        {/* 💰 Balance Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>💼 Balance Summary</Text>
-          <View style={styles.row}>
-            <Text style={styles.label}>Last Month Closing:</Text>
-            <Text style={styles.value}>₹{lastMonthBalance}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>This Month Expenses:</Text>
-            <Text style={styles.value}>₹{expenses}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={[styles.label, { fontWeight: 'bold' }]}>Current Balance:</Text>
-            <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>
-              ₹{currentBalance}
-            </Text>
-          </View>
+        <View style={styles.row}>
+          <Text style={styles.label}>This Month Expenses:</Text>
+          <Text style={styles.value}>₹{expenses}</Text>
         </View>
 
-        {/* 🔍 Actions */}
-        <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
-          <Text style={styles.buttonText}>View More Details</Text>
-        </TouchableOpacity>
+        <View style={styles.row}>
+          <Text style={[styles.label, { fontWeight: 'bold' }]}>Actual Balance Now:</Text>
+          <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>
+            ₹{currentBalance}
+          </Text>
+        </View>
+      </View>
 
-        <TouchableOpacity
-          style={[styles.button, styles.logoutButton]}
-          onPress={async () => {
-            await AsyncStorage.removeItem('isLoggedIn');
-            await AsyncStorage.removeItem('userRole');
-            router.replace('/login');
-          }}
-        >
-          <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
-        </TouchableOpacity>
-      </ScrollView>
+      {/* 🔍 Details */}
+      <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
+        <Text style={styles.buttonText}>View More Details</Text>
+      </TouchableOpacity>
 
-      {/* ➕ Floating Add Button for Admin */}
-      {isAdmin && (
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={() => router.push('/admin')}
-        >
-          <Text style={styles.fabText}>＋</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
+      {/* 🚪 Logout */}
+      <TouchableOpacity
+        style={[styles.button, styles.logoutButton]}
+        onPress={async () => {
+          await AsyncStorage.removeItem('isLoggedIn');
+          await AsyncStorage.removeItem('userRole');
+          router.replace('/login');
+        }}
+      >
+        <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
+      </TouchableOpacity>
+    </ScrollView>
+
+    {/* ➕ FAB */}
+    {isAdmin && (
+      <TouchableOpacity style={styles.fab} onPress={() => router.push('/admin')}>
+        <Text style={styles.fabText}>＋</Text>
+      </TouchableOpacity>
+    )}
+  </View>
+);
 }
 
 const styles = StyleSheet.create({
@@ -239,6 +285,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#000',
+  },
+  note: {
+    fontSize: 13,
+    color: '#777',
+    fontStyle: 'italic',
+    marginBottom: 6,
+    marginLeft: 6,
   },
   button: {
     backgroundColor: '#2196f3',

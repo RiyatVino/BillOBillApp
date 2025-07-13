@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ/exec';
@@ -36,9 +36,9 @@ export default function AdminView() {
     setLoading(true);
     const payload =
       type === 'expense'
-        ? { type: 'expense', ...expense }
-        : { type: 'income', ...income };
-
+        ? { type: 'Expenses', ...expense }
+        : { type: 'Incomes', ...income };
+      console.log(payload)
     try {
       const response = await fetch(WEB_APP_URL, {
         method: 'POST',
@@ -50,7 +50,11 @@ export default function AdminView() {
       .then(result => {
         const res = JSON.parse(result);
         console.log(res);
-      });
+      })
+      .then(res => res.json())
+      .then(data => console.log("Success:", data))
+      .catch(err => console.error("Error:", err));
+      
 
       if (!response.ok) throw new Error('Server error');
 

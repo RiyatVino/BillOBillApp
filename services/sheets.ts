@@ -2,11 +2,9 @@ import axios from 'axios';
 
 const SHEET_ID = '1C00DVY31L58XJFY9HkUeckwYpvu7RMERUCK5INYlLYA';
 const API_KEY = 'AIzaSyB8Z2CsQuCI4AeVMqjmb_ScgN54LalKd-s';
-const GOOGLE_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ/exec'; // your URL
-//Deployment ID : AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ
+const GOOGLE_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbxRbBU8TwgacXFzfF0BHikRylZOoST12vb4OkZx2SC4gX7wrfOkoRJN1qwubEeORW_HlQ/exec';
 
-
-// 
 const getSheetUrl = (sheetName: string) =>
   `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${sheetName}?key=${API_KEY}`;
 
@@ -32,19 +30,23 @@ export interface SummaryExpense {
   title: string;
   amount: number;
 }
-// ------------------------
-// Login Validation with Role
-// ------------------------
 
 export type User = {
   userId: string;
   password: string;
-  role: 'admin' | 'user'; // or more roles as needed
+  role: 'admin' | 'user';
 };
 
-export async function validateLogin(userId: string, password: string): Promise<User | null> {
-  const response = await axios.get(getSheetUrl('Users')); // Make sure the tab is named 'Users'
-  const rows = response.data.values.slice(1) as string[][]; // Skip headers
+// ------------------------
+// Login Validation with Role
+// ------------------------
+
+export async function validateLogin(
+  userId: string,
+  password: string
+): Promise<User | null> {
+  const response = await axios.get(getSheetUrl('Users'));
+  const rows = response.data.values.slice(1) as string[][];
 
   for (const [id, pass, role] of rows) {
     if (id === userId && pass === password) {
@@ -56,9 +58,8 @@ export async function validateLogin(userId: string, password: string): Promise<U
     }
   }
 
-  return null; // Login failed
+  return null;
 }
-
 
 // ------------------------
 // Banner Messages
@@ -66,7 +67,7 @@ export async function validateLogin(userId: string, password: string): Promise<U
 
 export async function fetchBannerMessages(): Promise<string[]> {
   const response = await axios.get(getSheetUrl('Banner'));
-  return response.data.values.flat(); // flat string[]
+  return response.data.values.flat();
 }
 
 // ------------------------
@@ -75,11 +76,11 @@ export async function fetchBannerMessages(): Promise<string[]> {
 
 export async function fetchLastMonthBalance(): Promise<number> {
   const res = await axios.get(getSheetUrl('Balance'));
-  return Number(res.data.values[1][0]); // Skip header
+  return Number(res.data.values[1][0]);
 }
 
 // ------------------------
-// Maintenance Payments
+// Maintenance Incomes
 // ------------------------
 
 export async function fetchMaintenancePayments(): Promise<PaymentEntry[]> {
@@ -94,7 +95,7 @@ export async function fetchMaintenancePayments(): Promise<PaymentEntry[]> {
 }
 
 // ------------------------
-// Expense History (Quarter-wise handled)
+// Expense History
 // ------------------------
 
 export async function fetchExpenseHistory(): Promise<ExpenseItem[]> {
@@ -111,16 +112,19 @@ export async function fetchExpenseHistory(): Promise<ExpenseItem[]> {
 }
 
 // ------------------------
-// Total Expenses from Expenses tab
+// Total Expenses
 // ------------------------
 
 export async function fetchTotalExpenses(): Promise<number> {
   const expenses = await fetchExpenseHistory();
-  return expenses.reduce((sum, item) => sum + (isNaN(item.amount) ? 0 : item.amount), 0);
+  return expenses.reduce(
+    (sum, item) => sum + (isNaN(item.amount) ? 0 : item.amount),
+    0
+  );
 }
 
 // ------------------------
-// Expense Summary (grouped by description)
+// Expense Summary
 // ------------------------
 
 export async function fetchExpenseSummary(): Promise<SummaryExpense[]> {
@@ -128,73 +132,79 @@ export async function fetchExpenseSummary(): Promise<SummaryExpense[]> {
   const summaryMap: Record<string, number> = {};
 
   expenses.forEach(item => {
-    if (item.description in summaryMap) {
-      summaryMap[item.description] += item.amount;
-    } else {
-      summaryMap[item.description] = item.amount;
-    }
+    summaryMap[item.description] = (summaryMap[item.description] || 0) + item.amount;
   });
 
   return Object.entries(summaryMap).map(([title, amount]) => ({ title, amount }));
 }
 
 // ------------------------
-// Append Expense
+// Append Expense (via Google Apps Script)
 // ------------------------
 
-export async function appendExpense(data: {
+export async function submitExpenseToSheet(data: {
   handler: string;
   description: string;
   amount: number;
-  date: string;
   billAvailable: string;
-}) {
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Expenses!A:E:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
-  const body = {
-    values: [[data.handler, data.description, data.amount, data.billAvailable, data.date]],
-  };
-
-  await axios.post(endpoint, body, {
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-// ------------------------
-// Append Income
-// ------------------------
-
-export async function appendIncome(data: {
-  owner: string;
-  amountPaid: number;
   date: string;
 }) {
-  const endpoint = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Incomes!A:C:append?valueInputOption=USER_ENTERED&key=${API_KEY}`;
-  const body = {
-    values: [[data.owner, data.amountPaid, data.date]],
-  };
-
-  await axios.post(endpoint, body, {
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-export async function submitExpenseToSheet(data: any) {
   try {
-    const response = await fetch(`${GOOGLE_WEB_APP_URL}?sheet=Expenses`, {
+    const response = await fetch(GOOGLE_WEB_APP_URL, {
       method: 'POST',
-      body: JSON.stringify([
-        data.handler,
-        data.description,
-        data.amount,
-        data.billAvailable,
-        data.date,
-      ]),
+      body: JSON.stringify({ type: 'expense', ...data }),
+      headers: {
+        'Content-Type': 'application/json',
+      },
     });
 
     const result = await response.json();
     return result;
   } catch (err) {
-    console.error('Submit failed:', err);
+    console.error('Error submitting expense:', err);
     throw err;
   }
+}
+
+// ------------------------
+// Append Income (via Google Apps Script)
+// ------------------------
+
+export async function submitIncomeToSheet(data: {
+  owner: string;
+  amountPaid: number;
+  date: string;
+}) {
+  try {
+    const response = await fetch(GOOGLE_WEB_APP_URL, {
+      method: 'POST',
+      body: JSON.stringify({ type: 'income', ...data }),
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const result = await response.json();
+    return result;
+  } catch (err) {
+    console.error('Error submitting income:', err);
+    throw err;
+  }
+}
+
+export async function fetchBalanceSheet(): Promise<{
+  lastMonth: number;
+  tillApril: number;
+  lastMonthNote?: string;
+  tillAprilNote?: string;
+}> {
+  const res = await axios.get(getSheetUrl('Balance'));
+  const row = res.data.values[1]; // skip header
+
+  return {
+    lastMonth: Number(row[0] || 0),
+    tillApril: Number(row[1] || 0),
+    lastMonthNote: row[2] || '',
+    tillAprilNote: row[3] || '',
+  };
 }
