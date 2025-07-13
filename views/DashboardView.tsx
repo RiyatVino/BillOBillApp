@@ -1,14 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import type { PaymentEntry } from '../services/sheets';
-
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Animated,
   BackHandler,
-  Dimensions,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,27 +12,44 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
 import {
-  fetchBalanceSheet,
   fetchBannerMessages,
+  fetchLastMonthBalance,
   fetchMaintenancePayments,
   fetchTotalExpenses,
 } from '../services/sheets';
 
+const bannerColors = [
+  { background: '#e1f5fe', border: '#0288d1', text: '#01579b' }, // Light Blue
+  { background: '#fce4ec', border: '#c2185b', text: '#880e4f' }, // Pink
+  { background: '#e8f5e9', border: '#2e7d32', text: '#1b5e20' }, // Green
+  { background: '#fff3e0', border: '#ef6c00', text: '#e65100' }, // Orange
+  { background: '#ede7f6', border: '#5e35b1', text: '#4527a0' }, // Purple
+];
+
+
 export default function DashboardView() {
   const router = useRouter();
-  const [bannerMessage, setBannerMessage] = useState('');
+  const [bannerMessages, setBannerMessages] = useState<string[]>([]);
+  const [bannerIndex, setBannerIndex] = useState(0);
   const [lastMonthBalance, setLastMonthBalance] = useState(0);
-  const [tillApril, setTillApril] = useState(0);
+  const [tillAprilBalance, setTillAprilBalance] = useState(0);
   const [income, setIncome] = useState(0);
   const [expenses, setExpenses] = useState(0);
   const [currentBalance, setCurrentBalance] = useState(0);
+  const [totalInHand, setTotalInHand] = useState(0);
   const [checkingLogin, setCheckingLogin] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [lastMonthNote, setLastMonthNote] = useState('');
-  const [tillAprilNote, setTillAprilNote] = useState('');
-  const translateX = useRef(new Animated.Value(Dimensions.get('window').width)).current;
+  const currentBannerStyle = bannerColors[bannerIndex % bannerColors.length];
+
+  // Auto-rotate banner
+  useEffect(() => {
+    if (bannerMessages.length === 0) return;
+    const interval = setInterval(() => {
+      setBannerIndex((prev) => (prev + 1) % bannerMessages.length);
+    }, 4000); // 4 seconds per message
+    return () => clearInterval(interval);
+  }, [bannerMessages]);
 
   useEffect(() => {
     const logoutConfirm = () => {
@@ -45,8 +58,7 @@ export default function DashboardView() {
         {
           text: 'Yes',
           onPress: async () => {
-            await AsyncStorage.removeItem('isLoggedIn');
-            await AsyncStorage.removeItem('userRole');
+            await AsyncStorage.clear();
             router.replace('/');
           },
         },
@@ -87,7 +99,6 @@ export default function DashboardView() {
     const verifyLoginAndRole = async () => {
       const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
       const userRole = await AsyncStorage.getItem('userRole');
-
       if (isLoggedIn !== 'true') {
         router.replace('/');
       } else {
@@ -95,7 +106,6 @@ export default function DashboardView() {
         setCheckingLogin(false);
       }
     };
-
     verifyLoginAndRole();
   }, []);
 
@@ -104,134 +114,134 @@ export default function DashboardView() {
 
     const loadData = async () => {
       try {
-        const [bannerData, balanceData, incomeEntries, totalExpenses] = await Promise.all([
+        const [bannerData, lastBalance, incomeEntries, totalExpenses] = await Promise.all([
           fetchBannerMessages(),
-          fetchBalanceSheet(),
+          fetchLastMonthBalance(),
           fetchMaintenancePayments(),
           fetchTotalExpenses(),
         ]);
 
-        const currentMonth = new Date().getMonth();
-        const currentYear = new Date().getFullYear();
+        const thisMonth = new Date().getMonth();
+        const thisYear = new Date().getFullYear();
 
         const thisMonthIncome = incomeEntries
-          .filter((entry: PaymentEntry) => {
+          .filter((entry) => {
             const entryDate = new Date(entry.date);
-            return (
-              entryDate.getMonth() === currentMonth &&
-              entryDate.getFullYear() === currentYear
-            );
+            return entryDate.getMonth() === thisMonth && entryDate.getFullYear() === thisYear;
           })
           .reduce((sum, entry) => sum + entry.amountPaid, 0);
 
-        const actualBalance = balanceData.lastMonth + thisMonthIncome - totalExpenses;
+        const tillApril = 9940; // Static value for "Till April" balance
+        const actualBalance = lastBalance + thisMonthIncome - totalExpenses;
 
-        setBannerMessage(bannerData.join('   ✦   '));
-        setLastMonthBalance(balanceData.lastMonth);
-        setTillApril(balanceData.tillApril);
-        setLastMonthNote(balanceData.lastMonthNote || '');
-        setTillAprilNote(balanceData.tillAprilNote || '');
+        setBannerMessages(bannerData);
+        setLastMonthBalance(lastBalance);
         setIncome(thisMonthIncome);
         setExpenses(totalExpenses);
         setCurrentBalance(actualBalance);
+        setTillAprilBalance(tillApril);
+        setTotalInHand(tillApril + actualBalance);
       } catch (error) {
-        console.error('Error loading dashboard data:', error);
+        console.error('Error loading dashboard:', error);
       }
     };
 
     loadData();
   }, [checkingLogin]);
 
-  useEffect(() => {
-    if (!bannerMessage) return;
-    Animated.loop(
-      Animated.timing(translateX, {
-        toValue: -bannerMessage.length * 9,
-        duration: 20000,
-        useNativeDriver: true,
-      })
-    ).start();
-  }, [bannerMessage]);
-
   if (checkingLogin) return <ActivityIndicator style={{ marginTop: 50 }} size="large" />;
 
   return (
-  <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* 📰 Banner */}
-      <View style={styles.bannerContainer}>
-        <Animated.Text
-          style={[styles.bannerText, { transform: [{ translateX }] }]}
-          numberOfLines={1}
-        >
-          {bannerMessage}
-        </Animated.Text>
-      </View>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* 📝 Rotating Banner Card */}
+        {bannerMessages.length > 0 && (
+          <View style={[
+            styles.bannerCard,
+            {
+              backgroundColor: currentBannerStyle.background,
+              borderLeftColor: currentBannerStyle.border,
+            },
+          ]}>
+            <Text style={[styles.bannerTitle, { color: currentBannerStyle.text }]}>📢 Important Note</Text>
+            <Text style={[styles.bannerMessage, { color: currentBannerStyle.text }]}>
+              {bannerMessages[bannerIndex]}
+            </Text>
+          </View>
+        )}
 
-      {/* 📆 Till April Summary */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>📅 Till April Summary</Text>
-        <View style={styles.row}>
-          <Text style={styles.label}>Till April Total:</Text>
-          <Text style={styles.value}>₹{tillApril}</Text>
+        {/* 💼 Balance Summary */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>💼 Balance Summary</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Last Month Closing:</Text>
+            <Text style={styles.value}>₹{lastMonthBalance}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>This Month Income:</Text>
+            <Text style={styles.value}>₹{income}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>This Month Expenses:</Text>
+            <Text style={styles.value}>₹{expenses}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.label, { fontWeight: 'bold' }]}>Actual Balance Now:</Text>
+            <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>
+              ₹{currentBalance}
+            </Text>
+          </View>
         </View>
-        {tillAprilNote ? <Text style={styles.note}>📝 {tillAprilNote}</Text> : null}
-      </View>
 
-      {/* 💼 Balance Summary */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>💼 Balance Summary</Text>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>Last Month Closing:</Text>
-          <Text style={styles.value}>₹{lastMonthBalance}</Text>
-        </View>
-        {lastMonthNote ? <Text style={styles.note}>📝 {lastMonthNote}</Text> : null}
-
-        <View style={styles.row}>
-          <Text style={styles.label}>This Month Income:</Text>
-          <Text style={styles.value}>₹{income}</Text>
+        {/* 📅 Till April Summary */}
+        <View style={[styles.card, { backgroundColor: '#fff3e0' }]}>
+          <Text style={[styles.cardTitle, { color: '#ef6c00' }]}>📅 Till April Summary</Text>
+          <View style={styles.row}>
+            <Text style={[styles.label, { color: '#ef6c00' }]}>Till April Balance:</Text>
+            <Text style={[styles.value, { color: '#ef6c00' }]}>₹{tillAprilBalance}</Text>
+          </View>
         </View>
 
-        <View style={styles.row}>
-          <Text style={styles.label}>This Month Expenses:</Text>
-          <Text style={styles.value}>₹{expenses}</Text>
+        {/* 📊 Final Overview */}
+        <View style={[styles.card, { backgroundColor: '#e8f5e9' }]}>
+          <Text style={[styles.cardTitle, { color: '#1b5e20' }]}>📊 Final Overview</Text>
+          <View style={styles.row}>
+            <Text style={[styles.label, { color: '#1b5e20' }]}>Till April Balance:</Text>
+            <Text style={[styles.value, { color: '#1b5e20' }]}>₹{tillAprilBalance}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.label, { color: '#1b5e20' }]}>Actual Balance Now:</Text>
+            <Text style={[styles.value, { color: '#1b5e20' }]}>₹{currentBalance}</Text>
+          </View>
+          <View style={[styles.row, { borderTopWidth: 1, borderTopColor: '#c8e6c9', paddingTop: 10, marginTop: 10 }]}>
+            <Text style={[styles.label, { fontWeight: 'bold', color: '#2e7d32' }]}>Total Amount in Hand:</Text>
+            <Text style={[styles.value, { fontWeight: 'bold', fontSize: 16, color: '#2e7d32' }]}>
+              ₹{totalInHand}
+            </Text>
+          </View>
         </View>
 
-        <View style={styles.row}>
-          <Text style={[styles.label, { fontWeight: 'bold' }]}>Actual Balance Now:</Text>
-          <Text style={[styles.value, { color: '#2e7d32', fontWeight: 'bold' }]}>
-            ₹{currentBalance}
-          </Text>
-        </View>
-      </View>
+        {/* 🔍 Actions */}
+        <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
+          <Text style={styles.buttonText}>View More Details</Text>
+        </TouchableOpacity>
 
-      {/* 🔍 Details */}
-      <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
-        <Text style={styles.buttonText}>View More Details</Text>
-      </TouchableOpacity>
-
-      {/* 🚪 Logout */}
-      <TouchableOpacity
-        style={[styles.button, styles.logoutButton]}
-        onPress={async () => {
-          await AsyncStorage.removeItem('isLoggedIn');
-          await AsyncStorage.removeItem('userRole');
+        <TouchableOpacity style={[styles.button, styles.logoutButton]} onPress={async () => {
+          await AsyncStorage.clear();
           router.replace('/');
-        }}
-      >
-        <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        }}>
+          <Text style={[styles.buttonText, { color: '#fff' }]}>Logout</Text>
+        </TouchableOpacity>
+      </ScrollView>
 
-    {/* ➕ FAB */}
-    {isAdmin && (
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/admin')}>
-        <Text style={styles.fabText}>＋</Text>
-      </TouchableOpacity>
-    )}
-  </View>
-);
+      {/* ➕ Admin FAB */}
+      {isAdmin && (
+        <TouchableOpacity style={styles.fab} onPress={() => router.push('/admin')}>
+          <Text style={styles.fabText}>＋</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -240,26 +250,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f4f8',
     flexGrow: 1,
   },
-  bannerContainer: {
-    height: 40,
-    backgroundColor: '#e3f2fd',
-    borderRadius: 10,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+  bannerCard: {
+    backgroundColor: '#d1ecf1',
+    borderRadius: 12,
+    padding: 16,
     marginBottom: 24,
-    overflow: 'hidden',
-    elevation: 2,
+    borderLeftWidth: 5,
+    borderLeftColor: '#0c5460',
   },
-  bannerText: {
+  bannerTitle: {
     fontSize: 16,
-    fontWeight: '500',
-    color: '#0d47a1',
+    fontWeight: 'bold',
+    color: '#0c5460',
+    marginBottom: 4,
+  },
+  bannerMessage: {
+    fontSize: 15,
+    color: '#0c5460',
   },
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 20,
-    marginBottom: 32,
+    marginBottom: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -285,13 +298,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#000',
-  },
-  note: {
-    fontSize: 13,
-    color: '#777',
-    fontStyle: 'italic',
-    marginBottom: 6,
-    marginLeft: 6,
   },
   button: {
     backgroundColor: '#2196f3',
