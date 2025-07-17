@@ -24,6 +24,7 @@ export interface PaymentEntry {
   owner: string;
   amountPaid: number;
   date: string;
+  status: string;
 }
 
 export interface SummaryExpense {
@@ -91,6 +92,7 @@ export async function fetchMaintenancePayments(): Promise<PaymentEntry[]> {
     owner: row[0] || '',
     amountPaid: Number(row[1] || 0),
     date: row[2] || '',
+    status: row[3] || 'Paid', // default to Paid if blank
   }));
 }
 
@@ -207,4 +209,58 @@ export async function fetchBalanceSheet(): Promise<{
     lastMonthNote: row[2] || '',
     tillAprilNote: row[3] || '',
   };
+}
+
+
+// ------------------------
+// Vendor Contact List
+// ------------------------
+
+export interface VendorContact {
+  name: string;
+  category: string;
+  phone: string;
+}
+
+export async function fetchVendorContacts(): Promise<VendorContact[]> {
+  const res = await axios.get(getSheetUrl('Vendors')); // sheet tab must be named 'Vendors'
+    const rows = res.data.values.slice(1) as string[][];
+
+  return rows.map((row: string[]) => ({
+    name: row[0] || '',
+    category: row[1] || '',
+    phone: row[2] || '',
+  }));
+}
+
+export async function ddd(): Promise<{
+  name: string;
+  category: string;
+  phone: string;
+}> {
+  const res = await axios.get(getSheetUrl('Vendors'));
+  const row = res.data.values[1]; // skip header
+
+  return {
+    name: row[0] || '',
+    category: row[1] || '',
+    phone: row[2] || '',
+  };
+}
+// ------------------------
+// Till April Month Balance
+// ------------------------
+
+export async function fetchTillAprilMonthBalance(): Promise<number> {
+  const res = await axios.get(getSheetUrl('Balance'));
+  return Number(res.data.values[1][1]);
+}
+
+// ------------------------
+// Till April Month Balance Notes
+// ------------------------
+
+export async function fetchTillAprilMonthBalanceNote(): Promise<string> {
+  const res = await axios.get(getSheetUrl('Balance'));
+  return String(res.data.values[1][3]);
 }

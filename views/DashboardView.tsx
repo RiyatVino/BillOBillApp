@@ -16,7 +16,11 @@ import {
   fetchBannerMessages,
   fetchLastMonthBalance,
   fetchMaintenancePayments,
+  fetchTillAprilMonthBalance,
+  fetchTillAprilMonthBalanceNote,
   fetchTotalExpenses,
+  fetchVendorContacts,
+  VendorContact
 } from '../services/sheets';
 
 const bannerColors = [
@@ -34,6 +38,7 @@ export default function DashboardView() {
   const [bannerIndex, setBannerIndex] = useState(0);
   const [lastMonthBalance, setLastMonthBalance] = useState(0);
   const [tillAprilBalance, setTillAprilBalance] = useState(0);
+  const [tillAprilNote, setTillAprilNote] = useState('');
   const [income, setIncome] = useState(0);
   const [expenses, setExpenses] = useState(0);
   const [currentBalance, setCurrentBalance] = useState(0);
@@ -41,6 +46,7 @@ export default function DashboardView() {
   const [checkingLogin, setCheckingLogin] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const currentBannerStyle = bannerColors[bannerIndex % bannerColors.length];
+  const [vendorContacts, setVendorContacts] = useState<VendorContact[]>([]);
 
   // Auto-rotate banner
   useEffect(() => {
@@ -114,11 +120,15 @@ export default function DashboardView() {
 
     const loadData = async () => {
       try {
-        const [bannerData, lastBalance, incomeEntries, totalExpenses] = await Promise.all([
+        const [bannerData, lastBalance, tillAprilBalanceValue, fetchedTillAprilNote, incomeEntries, totalExpenses, vendorData] = await Promise.all([
           fetchBannerMessages(),
           fetchLastMonthBalance(),
+          fetchTillAprilMonthBalance(),
+          fetchTillAprilMonthBalanceNote(),
           fetchMaintenancePayments(),
           fetchTotalExpenses(),
+          fetchVendorContacts(),
+          
         ]);
 
         const thisMonth = new Date().getMonth();
@@ -131,7 +141,6 @@ export default function DashboardView() {
           })
           .reduce((sum, entry) => sum + entry.amountPaid, 0);
 
-        const tillApril = 9940; // Static value for "Till April" balance
         const actualBalance = lastBalance + thisMonthIncome - totalExpenses;
 
         setBannerMessages(bannerData);
@@ -139,8 +148,10 @@ export default function DashboardView() {
         setIncome(thisMonthIncome);
         setExpenses(totalExpenses);
         setCurrentBalance(actualBalance);
-        setTillAprilBalance(tillApril);
-        setTotalInHand(tillApril + actualBalance);
+        setTillAprilBalance(tillAprilBalanceValue);
+        setTillAprilNote(fetchedTillAprilNote);
+        setTotalInHand(tillAprilBalanceValue + actualBalance);
+        setVendorContacts(vendorData);
       } catch (error) {
         console.error('Error loading dashboard:', error);
       }
@@ -196,6 +207,9 @@ export default function DashboardView() {
         {/* 📅 Till April Summary */}
         <View style={[styles.card, { backgroundColor: '#fff3e0' }]}>
           <Text style={[styles.cardTitle, { color: '#ef6c00' }]}>📅 Till April Summary</Text>
+          {tillAprilNote ? (
+              <Text style={styles.noteText}>📝 {tillAprilNote}</Text>
+                    ) : null}
           <View style={styles.row}>
             <Text style={[styles.label, { color: '#ef6c00' }]}>Till April Balance:</Text>
             <Text style={[styles.value, { color: '#ef6c00' }]}>₹{tillAprilBalance}</Text>
@@ -220,6 +234,42 @@ export default function DashboardView() {
             </Text>
           </View>
         </View>
+
+        {/* 📞 Vendor Contacts */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>📞 Vendor Contacts</Text>
+
+          {vendorContacts.length === 0 ? (
+            <Text style={styles.noVendors}>No vendors available.</Text>
+          ) : (
+            <View style={styles.table}>
+              {/* Table Header */}
+              <View style={[styles.row, styles.headerRow]}>
+                <Text style={[styles.cell, styles.headerText]}>Name</Text>
+                <Text style={[styles.cell, styles.headerText]}>Category</Text>
+                <Text style={[styles.cell, styles.headerText]}>Phone</Text>
+              </View>
+
+              {/* Table Rows */}
+              {vendorContacts.map((vendor, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.row,
+                    { backgroundColor: index % 2 === 0 ? '#f2f9ff' : '#e6f2ff' },
+                  ]}
+                >
+                  <Text style={styles.cell}>{vendor.name}</Text>
+                  <Text style={styles.cell}>{vendor.category}</Text>
+                  <Text style={[styles.cell, { color: '#1a73e8', fontWeight: '600' }]}>
+                    {vendor.phone}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
 
         {/* 🔍 Actions */}
         <TouchableOpacity style={styles.button} onPress={() => router.push('/details')}>
@@ -257,6 +307,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     borderLeftWidth: 5,
     borderLeftColor: '#0c5460',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    width: '100%',
   },
   bannerTitle: {
     fontSize: 16,
@@ -265,9 +318,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   bannerMessage: {
-    fontSize: 15,
+    fontSize: 16,
     color: '#0c5460',
-  },
+    lineHeight: 22,
+    flexWrap: 'wrap',
+},
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
@@ -278,6 +333,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
+    
   },
   cardTitle: {
     fontSize: 18,
@@ -289,6 +345,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginVertical: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   label: {
     fontSize: 15,
@@ -331,4 +389,30 @@ const styles = StyleSheet.create({
     fontSize: 26,
     color: 'white',
   },
+  
+  noVendors: {
+    color: '#888',
+    fontStyle: 'italic',
+  },
+  table: {
+    borderTopWidth: 1,
+    borderTopColor: '#ccc',
+  },
+  headerRow: {
+    backgroundColor: '#cce4ff',
+  },
+  cell: {
+    flex: 1,
+    fontSize: 14,
+  },
+  headerText: {
+    fontWeight: '700',
+    color: '#333',
+  },
+noteText: {
+  marginTop: 6,
+  fontStyle: 'italic',
+  color: '#6a1b9a',
+  fontSize: 13,
+},
 });

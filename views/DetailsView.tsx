@@ -65,7 +65,12 @@ export default function DetailsView() {
         {payments.map((entry, idx) => (
           <View key={idx} style={styles.tableRow}>
             <Text style={styles.cell}>{entry.owner}</Text>
-            <Text style={styles.cell}>₹{entry.amountPaid}</Text>
+            <Text style={styles.cell}>
+              ₹{entry.amountPaid}{' '}
+              <Text style={{ color: entry.status === 'Paid' ? 'green' : 'red' }}>
+                {entry.status === 'Paid' ? '✅' : '❌'}
+              </Text>
+            </Text>
             <Text style={styles.cell}>{entry.date}</Text>
           </View>
         ))}
