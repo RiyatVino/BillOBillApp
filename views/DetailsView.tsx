@@ -52,47 +52,14 @@ export default function DetailsView() {
     return <ActivityIndicator style={{ marginTop: 40 }} size="large" />;
   }
 
+  // ✅ Calculate total
+  const totalAmount = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+  
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Maintenance Payments */}
-      <Text style={styles.header}>💳 Maintenance Payments</Text>
-      <View style={styles.table}>
-        <View style={styles.tableRowHeader}>
-          <Text style={styles.cellHeader}>Owner</Text>
-          <Text style={styles.cellHeader}>Amount</Text>
-          <Text style={styles.cellHeader}>Date</Text>
-        </View>
-        {payments.map((entry, idx) => (
-          <View key={idx} style={styles.tableRow}>
-            <Text style={styles.cell}>{entry.owner}</Text>
-            <Text style={styles.cell}>
-              ₹{entry.amountPaid}{' '}
-              <Text style={{ color: entry.status === 'Paid' ? 'green' : 'red' }}>
-                {entry.status === 'Paid' ? '✅' : '❌'}
-              </Text>
-            </Text>
-            <Text style={styles.cell}>{entry.date}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* Expense Summary */}
-      <Text style={styles.header}>📊 Expense Summary</Text>
-      <View style={styles.table}>
-        <View style={styles.tableRowHeader}>
-          <Text style={styles.cellHeader}>Category</Text>
-          <Text style={styles.cellHeader}>Amount</Text>
-        </View>
-        {summary.map((item, idx) => (
-          <View key={idx} style={styles.tableRow}>
-            <Text style={styles.cell}>{item.title}</Text>
-            <Text style={styles.cell}>₹{item.amount}</Text>
-          </View>
-        ))}
-      </View>
-
+    <ScrollView contentContainerStyle={styles.container}>     
       {/* Detailed Expenses */}
-      <Text style={styles.header}>📁 Detailed Expenses</Text>
+      <Text style={styles.header}>📁 Over all Detailed Expenses</Text>
       <View style={styles.table}>
         <View style={styles.tableRowHeader}>
           <Text style={styles.cellHeaderSmall}>Handler</Text>
@@ -110,6 +77,14 @@ export default function DetailsView() {
             <Text style={styles.cellSmall}>{e.date}</Text>
           </View>
         ))}
+        {/* ✅ Total row */}
+        <View style={styles.tableRowTotal}>
+          <Text style={styles.cellSmall}></Text>
+          <Text style={styles.cellSmall}>Total</Text>
+          <Text style={[styles.cellSmall, styles.totalAmount]}>₹{totalAmount}</Text>
+          <Text style={styles.cellSmall}></Text>
+          <Text style={styles.cellSmall}></Text>
+        </View>
       </View>
     </ScrollView>
   );
@@ -167,5 +142,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 13,
     color: '#444',
+  },
+  tableRowTotal: {
+    flexDirection: 'row',
+    borderTopWidth: 2,
+    borderColor: '#999',
+    paddingVertical: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  totalAmount: {
+    fontWeight: 'bold',
+    color: '#000',
   },
 });

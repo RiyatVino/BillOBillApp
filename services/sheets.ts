@@ -101,7 +101,7 @@ export async function fetchMaintenancePayments(): Promise<PaymentEntry[]> {
 // ------------------------
 
 export async function fetchExpenseHistory(): Promise<ExpenseItem[]> {
-  const res = await axios.get(getSheetUrl('Expenses'));
+  const res = await axios.get(getSheetUrl('OverAll Expenses'));
   const rows = res.data.values.slice(1) as string[][];
 
   return rows.map((row: string[]) => ({
