@@ -1,223 +1,175 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-
-import {
-  ExpenseItem,
-  fetchExpenseHistory,
-  fetchExpenseSummary,
-  fetchMaintenancePayments,
-  PaymentEntry,
-  SummaryExpense,
-} from '../services/sheets';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '../hooks/useAuth';
+import { ExpenseItem, fetchExpenseHistory, MonthGroup } from '../services/NewSheet';
 
 export default function DetailsView() {
-  const [payments, setPayments] = useState<PaymentEntry[]>([]);
-  const [summary, setSummary] = useState<SummaryExpense[]>([]);
+  const { checking } = useAuth();
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [checkingLogin, setCheckingLogin] = useState(true);
-  const router = useRouter();
+  const [monthGroups, setMonthGroups] = useState<MonthGroup[]>([]);
+  const [grandTotal, setGrandTotal] = useState(0);
 
   useEffect(() => {
-    const verifyLogin = async () => {
-      const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
-      if (isLoggedIn !== 'true') {
-        router.replace('/');
-      } else {
-        setCheckingLogin(false);
-      }
-    };
-    verifyLogin();
-  }, []);
+    if (checking) return;
+    (async () => {
+      const data = await fetchExpenseHistory();
+      setExpenses(data);
+      groupByMonth(data);
+      setLoading(false);
+    })();
+  }, [checking]);
 
-  useEffect(() => {
-    if (!checkingLogin) {
-      (async () => {
-        const [pays, sums, hist] = await Promise.all([
-          fetchMaintenancePayments(),
-          fetchExpenseSummary(),
-          fetchExpenseHistory(),
-        ]);
-        setPayments(pays);
-        setSummary(sums);
-        setExpenses(hist);
-        setLoading(false);
-      })();
-    }
-  }, [checkingLogin]);
+  const groupByMonth = (data: ExpenseItem[]) => {
+    const groups: { [key: string]: ExpenseItem[] } = {};
+    data.forEach(item => {
+      if (!groups[item.month]) groups[item.month] = [];
+      groups[item.month].push(item);
+    });
 
-  if (checkingLogin || loading) {
-    return <ActivityIndicator style={{ marginTop: 40 }} size="large" />;
+    const grouped: MonthGroup[] = Object.keys(groups)
+      .sort((a, b) => new Date(b + '-01').getTime() - new Date(a + '-01').getTime())
+      .map(month => {
+        const items = groups[month].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        const total = items.reduce((sum, i) => sum + i.amount, 0);
+        return { month, items, total };
+      });
+
+    setMonthGroups(grouped);
+    setGrandTotal(grouped.reduce((sum, g) => sum + g.total, 0));
+  };
+
+  if (checking || loading) {
+    return (
+      <View style={styles.loaderContainer}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.loaderText}>Loading expenses…</Text>
+      </View>
+    );
   }
 
-  // ✅ Group expenses by Month-Year
-  const groupedByMonth: Record<string, ExpenseItem[]> = {};
-  expenses.forEach((e) => {
-    const dateObj = new Date(e.date);
-    const monthKey = dateObj.toLocaleString('default', { month: 'long', year: 'numeric' });
-    if (!groupedByMonth[monthKey]) groupedByMonth[monthKey] = [];
-    groupedByMonth[monthKey].push(e);
-  });
-
-  // ✅ Sort months latest → oldest
-  const sortedMonths = Object.keys(groupedByMonth).sort((a, b) => {
-    const da = new Date(a);
-    const db = new Date(b);
-    return db.getTime() - da.getTime();
-  });
-
-  // ✅ Overall total
-  const overallTotal = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.header}>📊 Monthly Expense Report</Text>
+    <View style={styles.root}>
+      {/* Header */}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Overall Total */}
+        <View style={styles.grandTotalCard}>
+          <Text style={styles.grandTotal}>Overall Expense</Text>
+          <Text style={styles.grandTotalValue}>₹{grandTotal.toLocaleString()}</Text>
+        </View>
 
-      {sortedMonths.map((month, idx) => {
-        const items = groupedByMonth[month];
-        const monthlyTotal = items.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-
-        return (
-          <View key={idx} style={styles.monthCard}>
-            {/* Month Header */}
-            <Text style={styles.monthHeader}>{month}</Text>
-
-            {/* Table */}
-            <View style={styles.table}>
-              <View style={styles.tableRowHeader}>
-                <Text style={styles.cellHeaderSmall}>Handler</Text>
-                <Text style={styles.cellHeaderSmall}>Desc</Text>
-                <Text style={styles.cellHeaderSmall}>₹</Text>
-                <Text style={styles.cellHeaderSmall}>Bill</Text>
-                <Text style={styles.cellHeaderSmall}>Date</Text>
-              </View>
-
-              {items.map((e, i) => (
-                <View key={i} style={styles.tableRow}>
-                  <Text style={styles.cellSmall}>{e.handler}</Text>
-                  <Text style={styles.cellSmall}>{e.description}</Text>
-                  <Text style={styles.cellSmall}>₹{e.amount}</Text>
-                  <Text style={styles.cellSmall}>{e.billAvailable}</Text>
-                  <Text style={styles.cellSmall}>{e.date}</Text>
-                </View>
-              ))}
-
-              {/* ✅ Monthly Total */}
-              <View style={styles.tableRowTotal}>
-                <Text style={styles.cellSmall}></Text>
-                <Text style={styles.cellSmall}>Monthly Total</Text>
-                <Text style={[styles.cellSmall, styles.totalAmount]}>₹{monthlyTotal}</Text>
-                <Text style={styles.cellSmall}></Text>
-                <Text style={styles.cellSmall}></Text>
-              </View>
+        {monthGroups.map(group => (
+          <View key={group.month} style={styles.monthCard}>
+            <View style={styles.monthHeaderRow}>
+              <Text style={styles.monthHeader}>{group.month}</Text>
+              <Text style={styles.monthTotal}>₹{group.total.toLocaleString()}</Text>
             </View>
-          </View>
-        );
-      })}
 
-      {/* ✅ Overall Total */}
-      <View style={styles.overallBox}>
-        <Text style={styles.overallText}>💰 Overall Total</Text>
-        <Text style={styles.overallAmount}>₹{overallTotal}</Text>
-      </View>
-    </ScrollView>
+            <FlatList
+              data={group.items}
+              keyExtractor={(item, index) => `${item.date}-${index}`}
+              scrollEnabled={false}
+              renderItem={({ item }) => (
+                <View style={styles.row}>
+                  <View style={styles.leftCol}>
+                    <Text style={styles.date}>{item.date}</Text>
+                    <Text style={styles.handler}>{item.handler}</Text>
+                  </View>
+                  <View style={styles.centerCol}>
+                    <Text style={styles.desc}>{item.description}</Text>
+                  </View>
+                  <View style={styles.rightCol}>
+                    <Text style={styles.amount}>₹{item.amount}</Text>
+                  </View>
+                </View>
+              )}
+            />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    paddingBottom: 80,
-    backgroundColor: '#f9fafc',
-  },
+  root: { flex: 1, backgroundColor: '#F8F9FA' },
+
   header: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginVertical: 16,
-    textAlign: 'center',
-    color: '#1a237e',
-  },
-  monthCard: {
-    marginBottom: 24,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  monthHeader: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 10,
-    color: '#0d47a1',
-    textAlign: 'center',
-  },
-  table: {
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  tableRowHeader: {
     flexDirection: 'row',
-    backgroundColor: '#bbdefb',
-    paddingVertical: 8,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderColor: '#eee',
-    paddingVertical: 6,
-    backgroundColor: '#fafafa',
-  },
-  cellHeaderSmall: {
-    flex: 1,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    fontSize: 13,
-    color: '#0d47a1',
-  },
-  cellSmall: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: 13,
-    color: '#444',
-  },
-  tableRowTotal: {
-    flexDirection: 'row',
-    borderTopWidth: 2,
-    borderColor: '#90caf9',
-    paddingVertical: 8,
-    backgroundColor: '#e3f2fd',
-  },
-  totalAmount: {
-    fontWeight: 'bold',
-    color: '#0d47a1',
-  },
-  overallBox: {
-    marginTop: 20,
-    padding: 20,
-    borderRadius: 12,
-    backgroundColor: '#1a237e',
     alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: '#fff',
     shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
   },
-  overallText: {
-    fontSize: 18,
+  headerTitle: { marginLeft: 12, fontSize: 17, fontWeight: '600', color: '#111' },
+
+  loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loaderText: { marginTop: 12, fontSize: 14, color: '#666' },
+
+  container: { flex: 1, padding: 16 },
+
+  grandTotalCard: {
+    backgroundColor: '#FFF5F5',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  grandTotal: { fontSize: 14, fontWeight: '500', color: '#B71C1C', marginBottom: 4 },
+  grandTotalValue: { fontSize: 22, fontWeight: '700', color: '#D32F2F' },
+
+  monthCard: {
+    backgroundColor: '#fff',
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  monthHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  monthHeader: { fontSize: 15, fontWeight: '600', color: '#222' },
+  monthTotal: { fontSize: 15, fontWeight: '700', color: '#007AFF' },
+
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+
+  leftCol: { width: 80 },
+  centerCol: { flex: 1, paddingHorizontal: 8 },
+  rightCol: { width: 80, alignItems: 'flex-end' },
+
+  date: { fontSize: 11, color: '#6e6e73' },
+  handler: { fontSize: 12, fontWeight: '500', color: '#333' },
+  desc: { fontSize: 13, color: '#111' },
+  amount: { fontSize: 13, fontWeight: '600', color: '#000' },
+
+  bill: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#fff',
+    textAlign: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+    marginTop: 4,
   },
-  overallAmount: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#ffeb3b',
-    marginTop: 6,
-  },
+  billYes: { backgroundColor: '#E6F4EA', color: '#1E7D32' },
+  billNo: { backgroundColor: '#FDECEA', color: '#B71C1C' },
 });
