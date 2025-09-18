@@ -20,12 +20,26 @@ export default function LoginView() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // If already logged in, redirect to dashboard
+  // If already logged in, revalidate and redirect
   useEffect(() => {
     (async () => {
       const isLoggedIn = await AsyncStorage.getItem('isLoggedIn');
-      if (isLoggedIn === 'true') {
-        router.replace('/dashboard');
+      const savedUserId = await AsyncStorage.getItem('userId');
+      const savedPassword = await AsyncStorage.getItem('password');
+
+      if (isLoggedIn === 'true' && savedUserId && savedPassword) {
+        const stillValid = await validateLogin(savedUserId, savedPassword);
+
+        if (stillValid) {
+          router.replace('/dashboard');
+        } else {
+          await AsyncStorage.multiRemove([
+            'isLoggedIn',
+            'userId',
+            'password',
+            'userRole',
+          ]);
+        }
       }
     })();
   }, []);
@@ -42,6 +56,8 @@ export default function LoginView() {
     if (valid) {
       await AsyncStorage.setItem('isLoggedIn', 'true');
       await AsyncStorage.setItem('userRole', 'user');
+      await AsyncStorage.setItem('userId', userId);
+      await AsyncStorage.setItem('password', password);
       router.replace('/dashboard');
     } else {
       Alert.alert('Login Failed', 'Invalid credentials');
@@ -94,12 +110,42 @@ export default function LoginView() {
 
 const styles = StyleSheet.create({
   background: { flex: 1, width: '100%', height: '100%' },
-  overlay: { flex: 1, justifyContent: 'center', paddingHorizontal: 24, backgroundColor: 'rgba(0,0,0,0.4)' },
+  overlay: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
   logoContainer: { alignItems: 'center', marginBottom: 40 },
   logo: { width: 120, height: 120, resizeMode: 'contain' },
-  loginBox: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 24 },
-  title: { fontSize: 24, marginBottom: 24, textAlign: 'center', fontWeight: 'bold', color: '#fff' },
-  input: { backgroundColor: 'rgba(255,255,255,0.2)', color: '#fff', marginBottom: 16, padding: 12, borderRadius: 8, fontSize: 16, borderColor: '#ccc', borderWidth: 1 },
-  button: { backgroundColor: '#2196f3', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 8 },
+  loginBox: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 12,
+    padding: 24,
+  },
+  title: {
+    fontSize: 24,
+    marginBottom: 24,
+    textAlign: 'center',
+    fontWeight: 'bold',
+    color: '#fff',
+  },
+  input: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    color: '#fff',
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
+    borderColor: '#ccc',
+    borderWidth: 1,
+  },
+  button: {
+    backgroundColor: '#2196f3',
+    padding: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
   buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
 });
