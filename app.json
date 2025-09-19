@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "WoodsideCare",
-    "slug": "WoodsideCare",
+    "name": "BillOBill",
+    "slug": "BillOBill",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "woodsidecare",
+    "scheme": "billobill",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
